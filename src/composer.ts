@@ -485,8 +485,8 @@ export class AccordionComposer {
       const client = new QdrantClient({ url: this.config.vectorStore.url })
       const collection = this.config.vectorStore.collection ?? 'tasks'
 
-      const results = await client.search(collection, {
-        vector: embedding,
+      const response = await client.query(collection, {
+        query: embedding,
         limit: limit + 1,
         filter: {
           must_not: [{ key: 'taskId', match: { value: task.id } }],
@@ -494,11 +494,12 @@ export class AccordionComposer {
         with_payload: true,
       })
 
+      const results = response.points ?? []
       if (!results.length) return []
 
       const content = results
-        .map(r => {
-          const title = (r.payload?.title as string) ?? r.id
+        .map((r: { payload?: Record<string, unknown> | null; id: string | number; score: number }) => {
+          const title = (r.payload?.title as string) ?? String(r.id)
           const desc = (r.payload?.content as string) ?? ''
           const score = (r.score * 100).toFixed(0)
           return `### ${title} (relevance: ${score}%)\n${desc}`
